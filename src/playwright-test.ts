@@ -30,6 +30,8 @@ function fixturePage(isSecondPage: boolean): string {
     <header>${isSecondPage ? 'Second' : 'First'} page</header>
     <a id="internal-link" href="${FIXTURE_SECOND_PATH}">Internal</a>
     <a id="external-link" href="${FIXTURE_EXTERNAL_URL}">External</a>
+    <button id="blank-popup-internal" onclick="window.popup = window.open('about:blank'); window.popup.location.href = '${FIXTURE_SECOND_PATH}';">Popup</button>
+    <button id="blank-popup-external" onclick="window.open('about:blank').location.href = '${FIXTURE_EXTERNAL_URL}';">External popup</button>
   </body>
 </html>`;
 }
@@ -259,6 +261,59 @@ describe('Application launch', () => {
     expect(openExternalUrl).toBe(FIXTURE_EXTERNAL_URL);
 
     expect(openExternalUrl).not.toBe(DEFAULT_CONFIG.targetUrl);
+  });
+
+  test('leaves about:blank popups under the control of the page', async () => {
+    const mainWindow = (await spawnApp()) as Page;
+    await mainWindow.waitForLoadState('domcontentloaded');
+
+    const [popup] = await Promise.all([
+      app.waitForEvent('window'),
+      mainWindow.click('#blank-popup-internal'),
+    ]);
+    await popup.waitForURL(`**${FIXTURE_SECOND_PATH}`, { timeout: 10000 });
+
+    const pageHasPopup = await mainWindow.evaluate(() => {
+      const { popup } = window as Window & { popup?: Window | null };
+      return Boolean(popup) && !popup?.closed;
+    });
+    expect(pageHasPopup).toBe(true);
+    const menuBarAutoHide = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => w.isMenuBarAutoHide()),
+    );
+    expect(menuBarAutoHide).toEqual([true, true]);
+  });
+
+  test('opens the external page of a redirecting popup externally, then closes the popup', async () => {
+    const mainWindow = (await spawnApp()) as Page;
+    await mainWindow.waitForLoadState('domcontentloaded');
+
+    // Same openExternal mock as in 'tries to open external links'
+    await app.evaluate(({ shell }: { shell: Shell }) => {
+      // @ts-expect-error see 'tries to open external links'
+      process.openExternalPromise = new Promise((resolve) => {
+        shell.openExternal = async (url: string): Promise<void> => {
+          resolve(url);
+          return Promise.resolve();
+        };
+      });
+    });
+
+    mainWindow.click('#blank-popup-external').catch((err: unknown) => {
+      expect(err).toBeUndefined();
+    });
+
+    const openExternalUrl = await app.evaluate('process.openExternalPromise');
+    expect(openExternalUrl).toBe(FIXTURE_EXTERNAL_URL);
+
+    const countWindows = (): Promise<number> =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    let waited = 0;
+    while ((await countWindows()) > 1 && waited < 5000) {
+      waited += 100;
+      await sleep(100);
+    }
+    expect(await countWindows()).toBe(1);
   });
 
   // Currently disabled. Playwright doesn't seem to support app keypress events for menu shortcuts.

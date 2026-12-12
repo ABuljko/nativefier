@@ -32,8 +32,16 @@ class MockBrowserWindow extends EventEmitter {
     return;
   }
 
+  close(): void {
+    return;
+  }
+
   focus(): void {
     return;
+  }
+
+  isDestroyed(): boolean {
+    return false;
   }
 
   static fromWebContents(webContents: MockWebContents): MockBrowserWindow {
