@@ -20,7 +20,11 @@ import {
 } from '../helpers/helpers';
 import * as log from '../helpers/loggingHelper';
 import { IS_PLAYWRIGHT } from '../helpers/playwrightHelpers';
-import { onNewWindow, setupNativefierWindow } from '../helpers/windowEvents';
+import {
+  onDidCreateWindow,
+  onNewWindow,
+  setupNativefierWindow,
+} from '../helpers/windowEvents';
 import {
   clearCache,
   createNewTab,
@@ -121,11 +125,15 @@ export async function createMainWindow(
   // Note it is important to add these handlers only to the *main* window,
   // else we run into weird behavior like opening tabs twice
   mainWindow.webContents.setWindowOpenHandler((details: HandlerDetails) => {
-    return onNewWindow(
+    return onNewWindow(windowOptions, details, mainWindow);
+  });
+  mainWindow.webContents.on('did-create-window', (window, details) => {
+    onDidCreateWindow(
       windowOptions,
       setupNativefierWindow,
-      details,
       mainWindow,
+      window,
+      details,
     );
   });
   mainWindow.on('new-window-for-tab', (event?: Event<{ url?: string }>) => {

@@ -1,7 +1,9 @@
 import {
   dialog,
   BrowserWindow,
+  DidCreateWindowDetails,
   Event,
+  InputEvent,
   WebContents,
   HandlerDetails,
 } from 'electron';
@@ -9,8 +11,7 @@ import {
 import { linkIsInternal, nativeTabsSupported, openExternal } from './helpers';
 import * as log from './loggingHelper';
 import {
-  createAboutBlankWindow,
-  createNewTab,
+  getDefaultWindowOptions,
   injectCSS,
   sendParamsOnDidFinishLoad,
   setProxyRules,
@@ -22,9 +23,12 @@ type NewWindowHandlerResult = ReturnType<
   Parameters<WebContents['setWindowOpenHandler']>[0]
 >;
 
+function isAboutBlank(url: string): boolean {
+  return url.split('#')[0] === 'about:blank';
+}
+
 export function onNewWindow(
   options: WindowOptions,
-  setupWindow: (options: WindowOptions, window: BrowserWindow) => void,
   details: HandlerDetails,
   parent?: BrowserWindow,
 ): NewWindowHandlerResult {
@@ -33,7 +37,6 @@ export function onNewWindow(
   });
   return onNewWindowHelper(
     options,
-    setupWindow,
     details,
     nativeTabsSupported() ? undefined : parent,
   );
@@ -41,7 +44,6 @@ export function onNewWindow(
 
 export function onNewWindowHelper(
   options: WindowOptions,
-  setupWindow: (options: WindowOptions, window: BrowserWindow) => void,
   details: HandlerDetails,
   parent?: BrowserWindow,
 ): NewWindowHandlerResult {
@@ -72,38 +74,56 @@ export function onNewWindowHelper(
         return { action: 'deny' };
       }
     }
-    // Normally the following would be:
-    // if (urlToGo.startsWith('about:blank'))...
-    // But due to a bug we resolved in https://github.com/nativefier/nativefier/issues/1197
-    // Some sites use about:blank#something to use as placeholder windows to fill
-    // with content via JavaScript. So we'll stay specific for now...
-    else if (['about:blank', 'about:blank#blocked'].includes(details.url)) {
-      createAboutBlankWindow(
-        options,
-        setupWindow,
-        nativeTabsSupported() ? undefined : parent,
-      );
-      return { action: 'deny' };
-    } else if (nativeTabsSupported()) {
-      createNewTab(
-        options,
-        setupWindow,
-        details.url,
-        details.disposition === 'foreground-tab',
-      );
+    // What Chromium opens in place of a URL it refused to open
+    if (details.url === 'about:blank#blocked') {
       return { action: 'deny' };
     }
-    return { action: 'allow' };
+    const windowOptions = getDefaultWindowOptions(options);
+    // Leave the popup's size and position to window.open()'s features
+    delete windowOptions.x;
+    delete windowOptions.y;
+    delete windowOptions.width;
+    delete windowOptions.height;
+    // Denying and opening a window of our own would leave the page with a null
+    // window.open() result, which breaks sign-in popups and redirect links
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        ...windowOptions,
+        parent: isAboutBlank(details.url) ? parent : undefined,
+      },
+    };
   } catch {
     return { action: 'deny' };
   }
 }
 
+export function onDidCreateWindow(
+  options: WindowOptions,
+  setupWindow: (options: WindowOptions, window: BrowserWindow) => void,
+  opener: BrowserWindow,
+  window: BrowserWindow,
+  details: DidCreateWindowDetails,
+): void {
+  log.debug('onDidCreateWindow', { details });
+  setupWindow(options, window);
+  if (nativeTabsSupported() && !isAboutBlank(details.url)) {
+    opener.addTabbedWindow(window);
+    if (details.disposition !== 'foreground-tab') {
+      opener.focus();
+    }
+  }
+}
+
+/**
+ * Resolves to true when the navigation was kept out of the app: opened in the
+ * default browser, or blocked by --block-external-urls.
+ */
 export async function onWillNavigate(
   options: WindowOptions,
   event: Event,
   urlToGo: string,
-): Promise<void> {
+): Promise<boolean> {
   log.debug('onWillNavigate', urlToGo);
   if (
     !linkIsInternal(
@@ -121,7 +141,9 @@ export async function onWillNavigate(
     } else {
       await openExternal(urlToGo);
     }
+    return true;
   }
+  return false;
 }
 
 export function onWillPreventUnload(
@@ -163,10 +185,33 @@ export function setupNativefierWindow(
 
   injectCSS(window);
 
+  // A click or key press means someone is using the window, even on about:blank
+  let userActed = false;
+  const onInput = (_event: Event, input: InputEvent): void => {
+    if (
+      ['mouseDown', 'rawKeyDown', 'keyDown', 'touchStart'].includes(input.type)
+    ) {
+      userActed = true;
+      window.webContents.off('input-event', onInput);
+    }
+  };
+  window.webContents.on('input-event', onInput);
+
   window.webContents.on('will-navigate', (event) => {
-    onWillNavigate(options, event, event.url).catch((err) => {
-      log.error('window.webContents.on.will-navigate ERROR', err);
-    });
+    onWillNavigate(options, event, event.url)
+      .then((keptOut) => {
+        if (!keptOut || userActed || window.isDestroyed()) {
+          return;
+        }
+        // A popup the page opened only to send the user to that external page
+        const currentUrl = window.webContents.getURL();
+        if (!currentUrl || isAboutBlank(currentUrl)) {
+          window.close();
+        }
+      })
+      .catch((err) => {
+        log.error('window.webContents.on.will-navigate ERROR', err);
+      });
   });
   window.webContents.on('will-prevent-unload', onWillPreventUnload);
 

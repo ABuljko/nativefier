@@ -2,18 +2,32 @@ jest.mock('./helpers');
 jest.mock('./windowEvents');
 jest.mock('./windowHelpers');
 
-import { dialog, BrowserWindow, HandlerDetails, WebContents } from 'electron';
+import {
+  dialog,
+  BrowserWindow,
+  DidCreateWindowDetails,
+  HandlerDetails,
+  WebContents,
+} from 'electron';
 import { WindowOptions } from '../../../shared/src/options/model';
 import { linkIsInternal, openExternal, nativeTabsSupported } from './helpers';
 
 const {
+  onDidCreateWindow,
   onNewWindowHelper,
   onWillNavigate,
   onWillPreventUnload,
+  setupNativefierWindow,
 }: {
-  onNewWindowHelper: (
+  onDidCreateWindow: (
     options: WindowOptions,
     setupWindow: (options: WindowOptions, window: BrowserWindow) => void,
+    opener: BrowserWindow,
+    window: BrowserWindow,
+    details: Partial<DidCreateWindowDetails>,
+  ) => void;
+  onNewWindowHelper: (
+    options: WindowOptions,
     details: Partial<HandlerDetails>,
     parent?: BrowserWindow,
   ) => ReturnType<Parameters<WebContents['setWindowOpenHandler']>[0]>;
@@ -25,13 +39,16 @@ const {
     },
     event: unknown,
     urlToGo: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onWillPreventUnload: (event: unknown) => void;
+  setupNativefierWindow: (
+    options: WindowOptions,
+    window: BrowserWindow,
+  ) => void;
 } = jest.requireActual('./windowEvents');
 import {
+  getDefaultWindowOptions,
   showNavigationBlockedMessage,
-  createAboutBlankWindow,
-  createNewTab,
 } from './windowHelpers';
 
 describe('onNewWindowHelper', () => {
@@ -39,7 +56,6 @@ describe('onNewWindowHelper', () => {
   const internalURL = 'https://medium.com/topics/technology';
   const externalURL = 'https://www.wikipedia.org/wiki/Electron';
   const foregroundDisposition = 'foreground-tab';
-  const backgroundDisposition = 'background-tab';
   const baseOptions = {
     autoHideMenuBar: true,
     blockExternalUrls: false,
@@ -48,64 +64,85 @@ describe('onNewWindowHelper', () => {
     targetUrl: originalURL,
     zoom: 1.0,
   } as WindowOptions;
+  const defaultWindowOptions = { autoHideMenuBar: true, title: 'TEST_APP' };
+  const parent = new BrowserWindow();
   const mockShowNavigationBlockedMessage: jest.SpyInstance =
     showNavigationBlockedMessage as jest.Mock;
-  const mockCreateAboutBlank: jest.SpyInstance =
-    createAboutBlankWindow as jest.Mock;
-  const mockCreateNewTab: jest.SpyInstance = createNewTab as jest.Mock;
+  const mockGetDefaultWindowOptions: jest.SpyInstance =
+    getDefaultWindowOptions as jest.Mock;
   const mockLinkIsInternal: jest.SpyInstance = (
     linkIsInternal as jest.Mock
   ).mockImplementation(() => true);
-  const mockNativeTabsSupported: jest.SpyInstance =
-    nativeTabsSupported as jest.Mock;
   const mockOpenExternal: jest.SpyInstance = openExternal as jest.Mock;
-  const setupWindow = jest.fn();
 
   beforeEach(() => {
     mockShowNavigationBlockedMessage
       .mockReset()
       .mockReturnValue(Promise.resolve(undefined));
-    mockCreateAboutBlank.mockReset();
-    mockCreateNewTab.mockReset();
+    mockGetDefaultWindowOptions
+      .mockReset()
+      .mockReturnValue(defaultWindowOptions);
     mockLinkIsInternal.mockReset().mockReturnValue(true);
-    mockNativeTabsSupported.mockReset().mockReturnValue(false);
     mockOpenExternal.mockReset();
-    setupWindow.mockReset();
   });
 
   afterAll(() => {
     mockShowNavigationBlockedMessage.mockRestore();
-    mockCreateAboutBlank.mockRestore();
-    mockCreateNewTab.mockRestore();
+    mockGetDefaultWindowOptions.mockRestore();
     mockLinkIsInternal.mockRestore();
-    mockNativeTabsSupported.mockRestore();
     mockOpenExternal.mockRestore();
   });
 
-  test('internal urls should not be handled', () => {
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
-      url: internalURL,
-    });
+  test('internal urls open in a window with the app window options', () => {
+    const result = onNewWindowHelper(
+      baseOptions,
+      { url: internalURL, disposition: foregroundDisposition },
+      parent,
+    );
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
+    expect(mockGetDefaultWindowOptions).toHaveBeenCalledWith(baseOptions);
     expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
     expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('allow');
+    expect(result).toEqual({
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        ...defaultWindowOptions,
+        parent: undefined,
+      },
+    });
+  });
+
+  test('leaves size and position to the window.open() features', () => {
+    mockGetDefaultWindowOptions.mockReturnValue({
+      ...defaultWindowOptions,
+      x: 10,
+      y: 20,
+      width: 1000,
+      height: 700,
+    });
+
+    const result = onNewWindowHelper(baseOptions, { url: internalURL });
+
+    expect(result).toEqual({
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        ...defaultWindowOptions,
+        parent: undefined,
+      },
+    });
   });
 
   test('external urls should be opened externally', () => {
     mockLinkIsInternal.mockReturnValue(false);
 
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
+    const result = onNewWindowHelper(baseOptions, {
       url: externalURL,
+      disposition: foregroundDisposition,
     });
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
     expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
     expect(mockOpenExternal).toHaveBeenCalledTimes(1);
-    expect(result.action).toEqual('deny');
+    expect(result).toEqual({ action: 'deny' });
   });
 
   test('external urls should be ignored if blockExternalUrls is true', () => {
@@ -114,121 +151,109 @@ describe('onNewWindowHelper', () => {
       ...baseOptions,
       blockExternalUrls: true,
     };
-    const result = onNewWindowHelper(options, setupWindow, {
+    const result = onNewWindowHelper(options, {
       url: externalURL,
     });
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
     expect(mockShowNavigationBlockedMessage).toHaveBeenCalledTimes(1);
     expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('deny');
+    expect(result).toEqual({ action: 'deny' });
   });
 
-  test('tab disposition should be ignored if tabs are not enabled', () => {
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
-      url: internalURL,
-      disposition: foregroundDisposition,
-    });
+  test.each(['about:blank', 'about:blank#other'])(
+    '%s opens a window owned by the opener, so the page keeps its handle',
+    (url) => {
+      const result = onNewWindowHelper(baseOptions, { url }, parent);
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
+      expect(mockOpenExternal).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        action: 'allow',
+        overrideBrowserWindowOptions: { ...defaultWindowOptions, parent },
+      });
+    },
+  );
+
+  test('about:blank#blocked opens no window', () => {
+    const result = onNewWindowHelper(
+      baseOptions,
+      { url: 'about:blank#blocked' },
+      parent,
+    );
+
     expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('allow');
+    expect(result).toEqual({ action: 'deny' });
+  });
+});
+
+describe('onDidCreateWindow', () => {
+  const options = { name: 'TEST_APP' } as WindowOptions;
+  const internalURL = 'https://medium.com/topics/technology';
+  const mockNativeTabsSupported: jest.SpyInstance =
+    nativeTabsSupported as jest.Mock;
+  const setupWindow = jest.fn();
+  let opener: BrowserWindow;
+  let window: BrowserWindow;
+  let mockAddTabbedWindow: jest.SpyInstance;
+  let mockFocus: jest.SpyInstance;
+
+  beforeEach(() => {
+    mockNativeTabsSupported.mockReset().mockReturnValue(false);
+    setupWindow.mockReset();
+    opener = new BrowserWindow();
+    window = new BrowserWindow();
+    mockAddTabbedWindow = jest.spyOn(opener, 'addTabbedWindow');
+    mockFocus = jest.spyOn(opener, 'focus');
   });
 
-  test('tab disposition should be ignored if url is external', () => {
-    mockLinkIsInternal.mockReturnValue(false);
+  afterAll(() => {
+    mockNativeTabsSupported.mockRestore();
+  });
 
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
-      url: externalURL,
-      disposition: foregroundDisposition,
+  test('sets up the new window', () => {
+    onDidCreateWindow(options, setupWindow, opener, window, {
+      url: internalURL,
+      disposition: 'foreground-tab',
     });
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).toHaveBeenCalledTimes(1);
-    expect(result.action).toEqual('deny');
+    expect(setupWindow).toHaveBeenCalledWith(options, window);
+    expect(mockAddTabbedWindow).not.toHaveBeenCalled();
   });
 
-  test('foreground tabs with internal urls should be opened in the foreground', () => {
+  test('adds a foreground tab when tabs are supported', () => {
     mockNativeTabsSupported.mockReturnValue(true);
 
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
+    onDidCreateWindow(options, setupWindow, opener, window, {
       url: internalURL,
-      disposition: foregroundDisposition,
+      disposition: 'foreground-tab',
     });
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).toHaveBeenCalledTimes(1);
-    expect(mockCreateNewTab).toHaveBeenCalledWith(
-      baseOptions,
-      setupWindow,
-      internalURL,
-      true,
-    );
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('deny');
+    expect(setupWindow).toHaveBeenCalledWith(options, window);
+    expect(mockAddTabbedWindow).toHaveBeenCalledWith(window);
+    expect(mockFocus).not.toHaveBeenCalled();
   });
 
-  test('background tabs with internal urls should be opened in background tabs', () => {
+  test('keeps the opener in front for a background tab', () => {
     mockNativeTabsSupported.mockReturnValue(true);
 
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
+    onDidCreateWindow(options, setupWindow, opener, window, {
       url: internalURL,
-      disposition: backgroundDisposition,
+      disposition: 'background-tab',
     });
 
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).toHaveBeenCalledTimes(1);
-    expect(mockCreateNewTab).toHaveBeenCalledWith(
-      baseOptions,
-      setupWindow,
-      internalURL,
-      false,
-    );
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('deny');
+    expect(mockAddTabbedWindow).toHaveBeenCalledWith(window);
+    expect(mockFocus).toHaveBeenCalledTimes(1);
   });
 
-  test('about:blank urls should be handled', () => {
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
+  test('keeps about:blank popups out of tabs', () => {
+    mockNativeTabsSupported.mockReturnValue(true);
+
+    onDidCreateWindow(options, setupWindow, opener, window, {
       url: 'about:blank',
+      disposition: 'new-window',
     });
 
-    expect(mockCreateAboutBlank).toHaveBeenCalledTimes(1);
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('deny');
-  });
-
-  test('about:blank#blocked urls should be handled', () => {
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
-      url: 'about:blank#blocked',
-    });
-
-    expect(mockCreateAboutBlank).toHaveBeenCalledTimes(1);
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('deny');
-  });
-
-  test('about:blank#other urls should not be handled', () => {
-    const result = onNewWindowHelper(baseOptions, setupWindow, {
-      url: 'about:blank#other',
-    });
-
-    expect(mockCreateAboutBlank).not.toHaveBeenCalled();
-    expect(mockCreateNewTab).not.toHaveBeenCalled();
-    expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
-    expect(mockOpenExternal).not.toHaveBeenCalled();
-    expect(result.action).toEqual('allow');
+    expect(setupWindow).toHaveBeenCalledWith(options, window);
+    expect(mockAddTabbedWindow).not.toHaveBeenCalled();
   });
 });
 
@@ -265,11 +290,12 @@ describe('onWillNavigate', () => {
       targetUrl: originalURL,
     };
     const event = { preventDefault };
-    await onWillNavigate(options, event, internalURL);
+    const keptOut = await onWillNavigate(options, event, internalURL);
 
     expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
     expect(mockOpenExternal).not.toHaveBeenCalled();
     expect(preventDefault).not.toHaveBeenCalled();
+    expect(keptOut).toBe(false);
   });
 
   test('external urls should be opened externally', async () => {
@@ -278,11 +304,12 @@ describe('onWillNavigate', () => {
       targetUrl: originalURL,
     };
     const event = { preventDefault };
-    await onWillNavigate(options, event, externalURL);
+    const keptOut = await onWillNavigate(options, event, externalURL);
 
     expect(mockShowNavigationBlockedMessage).not.toHaveBeenCalled();
     expect(mockOpenExternal).toHaveBeenCalledTimes(1);
     expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(keptOut).toBe(true);
   });
 
   test('external urls should be blocked if blockExternalUrls is true', async () => {
@@ -291,11 +318,100 @@ describe('onWillNavigate', () => {
       targetUrl: originalURL,
     };
     const event = { preventDefault };
-    await onWillNavigate(options, event, externalURL);
+    const keptOut = await onWillNavigate(options, event, externalURL);
 
     expect(mockShowNavigationBlockedMessage).toHaveBeenCalledTimes(1);
     expect(mockOpenExternal).not.toHaveBeenCalled();
     expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(keptOut).toBe(true);
+  });
+});
+
+describe('setupNativefierWindow navigation', () => {
+  const options = {
+    blockExternalUrls: false,
+    targetUrl: 'https://medium.com/',
+  } as WindowOptions;
+  const externalURL = 'https://www.wikipedia.org/wiki/Electron';
+  const mockLinkIsInternal: jest.SpyInstance = linkIsInternal as jest.Mock;
+  const mockOpenExternal: jest.SpyInstance = openExternal as jest.Mock;
+  let window: BrowserWindow;
+  let mockGetURL: jest.SpyInstance;
+  let mockClose: jest.SpyInstance;
+
+  const navigate = async (url: string): Promise<void> => {
+    window.webContents.emit('will-navigate', {
+      url,
+      preventDefault: jest.fn(),
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+
+  beforeEach(() => {
+    mockLinkIsInternal.mockReset().mockReturnValue(false);
+    mockOpenExternal.mockReset().mockResolvedValue(undefined);
+    window = new BrowserWindow();
+    mockGetURL = jest.spyOn(window.webContents, 'getURL');
+    mockClose = jest.spyOn(window, 'close');
+    setupNativefierWindow(options, window);
+  });
+
+  afterAll(() => {
+    mockLinkIsInternal.mockRestore();
+    mockOpenExternal.mockRestore();
+  });
+
+  test.each(['about:blank', ''])(
+    'closes a popup still on "%s" once its external page opens externally',
+    async (currentUrl) => {
+      mockGetURL.mockReturnValue(currentUrl);
+
+      await navigate(externalURL);
+
+      expect(mockOpenExternal).toHaveBeenCalledWith(externalURL);
+      expect(mockClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('keeps a window that already shows a page', async () => {
+    mockGetURL.mockReturnValue('https://medium.com/topics/technology');
+
+    await navigate(externalURL);
+
+    expect(mockOpenExternal).toHaveBeenCalledWith(externalURL);
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  test('keeps a blank popup that navigates to an internal page', async () => {
+    mockLinkIsInternal.mockReturnValue(true);
+    mockGetURL.mockReturnValue('about:blank');
+
+    await navigate('https://medium.com/login');
+
+    expect(mockOpenExternal).not.toHaveBeenCalled();
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  test.each(['mouseDown', 'rawKeyDown'])(
+    'keeps a blank popup the user worked in (%s), such as a written pop-out',
+    async (type) => {
+      mockGetURL.mockReturnValue('about:blank');
+      window.webContents.emit('input-event', {}, { type });
+
+      await navigate(externalURL);
+
+      expect(mockOpenExternal).toHaveBeenCalledWith(externalURL);
+      expect(mockClose).not.toHaveBeenCalled();
+    },
+  );
+
+  test('still closes a redirect popup the pointer merely moved over', async () => {
+    mockGetURL.mockReturnValue('about:blank');
+    window.webContents.emit('input-event', {}, { type: 'mouseMove' });
+
+    await navigate(externalURL);
+
+    expect(mockClose).toHaveBeenCalledTimes(1);
   });
 });
 
