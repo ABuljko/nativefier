@@ -1,10 +1,10 @@
 import { getOptions, normalizePlatform } from './optionsMain';
-import * as asyncConfig from './asyncConfig';
+import * as fields from './fields/fields';
 import { inferPlatform } from '../infer/inferOs';
 import { AppOptions, RawOptions } from '../../shared/src/options/model';
 
-let asyncConfigMock: jest.SpyInstance;
-const mockedAsyncConfig: AppOptions = {
+let processOptionsMock: jest.SpyInstance;
+const mockedProcessedOptions: AppOptions = {
   nativefier: {
     accessibilityPrompt: false,
     alwaysOnTop: false,
@@ -69,18 +69,18 @@ const mockedAsyncConfig: AppOptions = {
 };
 
 beforeAll(() => {
-  asyncConfigMock = jest
-    .spyOn(asyncConfig, 'asyncConfig')
-    .mockResolvedValue(mockedAsyncConfig);
+  processOptionsMock = jest
+    .spyOn(fields, 'processOptions')
+    .mockResolvedValue(mockedProcessedOptions);
 });
 
-test('it should call the async config', async () => {
+test('it should process the options', async () => {
   const params: RawOptions = {
     targetUrl: 'https://example.com/',
     tray: 'false',
   };
   const result = await getOptions(params);
-  expect(asyncConfigMock).toHaveBeenCalledWith(
+  expect(processOptionsMock).toHaveBeenCalledWith(
     expect.objectContaining({
       packager: expect.anything() as AppOptions['packager'],
       nativefier: expect.anything() as AppOptions['nativefier'],
@@ -95,7 +95,7 @@ test('it should set the accessibility prompt option to true by default', async (
     tray: 'false',
   };
   const result = await getOptions(params);
-  expect(asyncConfigMock).toHaveBeenCalledWith(
+  expect(processOptionsMock).toHaveBeenCalledWith(
     expect.objectContaining({
       nativefier: expect.objectContaining({
         accessibilityPrompt: true,

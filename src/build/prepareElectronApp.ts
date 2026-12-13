@@ -59,7 +59,6 @@ function pickElectronAppArgs(options: AppOptions): OutputOptions {
     ignoreGpuBlacklist: options.nativefier.ignoreGpuBlacklist,
     insecure: options.nativefier.insecure,
     internalUrls: options.nativefier.internalUrls,
-    isUpgrade: options.packager.upgrade,
     junk: options.packager.junk,
     lang: options.nativefier.lang,
     maximize: options.nativefier.maximize,

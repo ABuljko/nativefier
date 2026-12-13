@@ -18,7 +18,7 @@ import {
   ELECTRON_MAJOR_VERSION,
 } from '../constants';
 import { inferPlatform, inferArch } from '../infer/inferOs';
-import { asyncConfig } from './asyncConfig';
+import { processOptions } from './fields/fields';
 import {
   AppOptions,
   GlobalShortcut,
@@ -247,7 +247,7 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
     }
   }
 
-  await asyncConfig(options);
+  await processOptions(options);
 
   return options;
 }

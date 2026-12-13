@@ -108,11 +108,9 @@ export type OutputOptions = NativefierOptions & {
   blockExternalUrls: boolean;
   browserwindowOptions?: BrowserWindowOptions;
   buildDate: number;
-  companyName?: string;
   disableDevTools: boolean;
   fileDownloadOptions?: Record<string, unknown>;
   internalUrls: string | RegExp | undefined;
-  isUpgrade: boolean;
   name: string;
   nativefierVersion: string;
   oldBuildWarningText: string;
