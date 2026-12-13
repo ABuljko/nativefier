@@ -105,11 +105,6 @@ describe('initArgs + parseArgs', () => {
       isJsonString: true,
     },
     { arg: 'build-version', shortArg: '', value: '3.0.0' },
-    {
-      arg: 'crash-reporter',
-      shortArg: '',
-      value: 'https://crash-reporter.com',
-    },
     { arg: 'electron-version', shortArg: 'e', value: '1.0.0' },
     {
       arg: 'file-download-options',
@@ -207,7 +202,6 @@ describe('initArgs + parseArgs', () => {
     { arg: 'disable-dev-tools', shortArg: '' },
     { arg: 'disable-gpu', shortArg: '' },
     { arg: 'disable-old-build-warning-yesiknowitisinsecure', shortArg: '' },
-    { arg: 'enable-es3-apis', shortArg: '' },
     { arg: 'fast-quit', shortArg: 'f' },
     { arg: 'full-screen', shortArg: '' },
     { arg: 'hide-window-frame', shortArg: '' },

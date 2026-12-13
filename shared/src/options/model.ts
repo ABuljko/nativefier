@@ -32,14 +32,12 @@ export interface AppOptions {
     browserwindowOptions?: BrowserWindowOptions;
     clearCache: boolean;
     counter: boolean;
-    crashReporter?: string;
     disableContextMenu: boolean;
     disableDevTools: boolean;
     disableGpu: boolean;
     disableOldBuildWarning: boolean;
     diskCacheSize?: number;
     electronVersionUsed?: string;
-    enableEs3Apis: boolean;
     fastQuit: boolean;
     fileDownloadOptions?: Record<string, unknown>;
     fullScreen: boolean;
@@ -108,11 +106,9 @@ export type OutputOptions = NativefierOptions & {
   blockExternalUrls: boolean;
   browserwindowOptions?: BrowserWindowOptions;
   buildDate: number;
-  companyName?: string;
   disableDevTools: boolean;
   fileDownloadOptions?: Record<string, unknown>;
   internalUrls: string | RegExp | undefined;
-  isUpgrade: boolean;
   name: string;
   nativefierVersion: string;
   oldBuildWarningText: string;
@@ -146,7 +142,6 @@ export type RawOptions = {
   clearCache?: boolean;
   conceal?: boolean;
   counter?: boolean;
-  crashReporter?: string;
   darwinDarkModeSupport?: boolean;
   disableContextMenu?: boolean;
   disableDevTools?: boolean;
@@ -156,7 +151,6 @@ export type RawOptions = {
   diskCacheSize?: number;
   electronVersion?: string;
   electronVersionUsed?: string;
-  enableEs3Apis?: boolean;
   fastQuit?: boolean;
   fileDownloadOptions?: Record<string, unknown>;
   fullScreen?: boolean;

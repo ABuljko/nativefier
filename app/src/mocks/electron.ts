@@ -44,10 +44,6 @@ class MockBrowserWindow extends EventEmitter {
     return false;
   }
 
-  static fromWebContents(webContents: MockWebContents): MockBrowserWindow {
-    return new MockBrowserWindow();
-  }
-
   static getFocusedWindow(window: MockBrowserWindow): MockBrowserWindow {
     return window ?? new MockBrowserWindow();
   }
@@ -161,8 +157,5 @@ const mockShell = {
 export {
   MockDialog as dialog,
   MockBrowserWindow as BrowserWindow,
-  MockSession as Session,
-  MockWebContents as WebContents,
-  MockWebRequest as WebRequest,
   mockShell as shell,
 };

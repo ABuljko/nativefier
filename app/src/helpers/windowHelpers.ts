@@ -67,12 +67,7 @@ export function createNewTab(
   url: string,
   foreground: boolean,
 ): BrowserWindow | undefined {
-  const focusedWindow = BrowserWindow.getFocusedWindow();
-  log.debug('createNewTab', {
-    url,
-    foreground,
-    focusedWindow,
-  });
+  log.debug('createNewTab', { url, foreground });
   return withFocusedWindow((focusedWindow) => {
     const newTab = createNewWindow(options, setupWindow, url);
     log.debug('createNewTab.withFocusedWindow', { focusedWindow, newTab });
@@ -278,13 +273,10 @@ function injectCSSIntoResponse(
   return details.webContents.insertCSS(cssToInject);
 }
 
-export function sendParamsOnDidFinishLoad(
-  options: WindowOptions,
-  window: BrowserWindow,
-): void {
+export function restorePinchZoomOnDidFinishLoad(window: BrowserWindow): void {
   window.webContents.on('did-finish-load', () => {
     log.debug(
-      'sendParamsOnDidFinishLoad.window.webContents.did-finish-load',
+      'restorePinchZoomOnDidFinishLoad.window.webContents.did-finish-load',
       window.webContents.getURL(),
     );
     // In children windows too: Restore pinch-to-zoom, disabled by default in recent Electron.
@@ -293,8 +285,6 @@ export function sendParamsOnDidFinishLoad(
     window.webContents
       .setVisualZoomLevelLimits(1, 3)
       .catch((err) => log.error('webContents.setVisualZoomLevelLimits', err));
-
-    window.webContents.send('params', JSON.stringify(options));
   });
 }
 

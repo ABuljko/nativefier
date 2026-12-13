@@ -4,8 +4,6 @@
 !npm-shrinkwrap.json
 .DS_Store
 src/
-*eslintrc.js
-*eslintrc.yml
 *tsconfig.tsbuildinfo
 *tsconfig.json
 *jestSetupFiles*

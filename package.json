@@ -5,7 +5,6 @@
   "license": "MIT",
   "author": "Goh Jia Hao",
   "engines_README": "Bumping the minimum required Node version? You must bump: 1. package.json -> engines.node, 2. package.json -> devDependencies.@types/node , 3. tsconfig.json -> {target, lib} , 4. .github/workflows/ci.yml -> node-version , 5. .nvmrc",
-  "engines_READMEforEnginesNode": "Here in engines.node, we require a version as old as possible, for Nativefier to be easily installable using the stock Node.js shipped by conservative Linux distros. It's a balancing act between this, and our own dependencies requiring more a recent Node; as much as possible, try to keep supporting Debian stable; https://packages.debian.org/search?suite=stable&keywords=nodejs",
   "engines": {
     "node": ">= 22.12.0",
     "npm": ">= 10.9.0"
@@ -35,7 +34,7 @@
   },
   "scripts": {
     "build-app": "cd app && webpack",
-    "build-app-static": "ncp app/src/static/ app/lib/static/ && ncp app/dist/preload.js app/lib/preload.js && ncp app/dist/preload.js.map app/lib/preload.js.map",
+    "build-app-static": "node -e \"const fs = require('fs'); fs.cpSync('app/src/static', 'app/lib/static', { recursive: true }); for (const f of ['preload.js', 'preload.js.map']) fs.cpSync('app/dist/' + f, 'app/lib/' + f);\"",
     "build": "npm run clean && tsc --build shared src app && npm run build-app && npm run build-app-static",
     "build:watch": "npm run clean && tsc --build shared src app --watch",
     "changelog": "bash .github/generate-changelog",
@@ -57,8 +56,7 @@
     "test:watch": "echo 'Remember to run npm run build:watch for the test watcher to work!' && node --experimental-vm-modules node_modules/jest/bin/jest.js --watchAll --collectCoverage=false",
     "test:watch:unit": "echo 'Remember to run npm run build:watch for the test watcher to work!' && node --experimental-vm-modules node_modules/jest/bin/jest.js --watchAll --collectCoverage=false --testPathIgnorePatterns=integration --testPathIgnorePatterns=playwright",
     "test:withlog": "LOGLEVEL=trace npm run test",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "watch": "npx concurrently \"npm:*:watch\""
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
   },
   "dependencies": {
     "@electron/get": "^5.1.0",
@@ -67,7 +65,6 @@
     "fs-extra": "^11.4.0",
     "hasbin": "^1.2.3",
     "loglevel": "^1.9.2",
-    "ncp": "^2.0.0",
     "page-icon": "^0.4.0",
     "sanitize-filename": "^1.6.4",
     "source-map-support": "^0.5.21",
@@ -80,7 +77,6 @@
     "@types/fs-extra": "^11.0.4",
     "@types/hasbin": "^1.2.2",
     "@types/jest": "^30.0.0",
-    "@types/ncp": "^2.0.8",
     "@types/node": "^22.20.4",
     "@types/page-icon": "^0.3.6",
     "@types/tmp": "^0.2.6",

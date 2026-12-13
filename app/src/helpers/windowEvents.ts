@@ -13,7 +13,7 @@ import * as log from './loggingHelper';
 import {
   getDefaultWindowOptions,
   injectCSS,
-  sendParamsOnDidFinishLoad,
+  restorePinchZoomOnDidFinishLoad,
   setProxyRules,
   showNavigationBlockedMessage,
 } from './windowHelpers';
@@ -205,5 +205,5 @@ export function setupNativefierWindow(
     onWillPreventUnload(event, window);
   });
 
-  sendParamsOnDidFinishLoad(options, window);
+  restorePinchZoomOnDidFinishLoad(window);
 }

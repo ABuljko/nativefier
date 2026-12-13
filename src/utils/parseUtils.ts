@@ -2,35 +2,6 @@ import * as log from 'loglevel';
 
 import { isWindows } from '../helpers/helpers';
 
-export function parseBoolean(
-  val: boolean | string | number | undefined,
-  _default: boolean,
-): boolean {
-  if (val === undefined) {
-    return _default;
-  }
-  try {
-    if (typeof val === 'boolean') {
-      return val;
-    }
-    val = String(val);
-    switch (val.toLocaleLowerCase()) {
-      case 'true':
-      case '1':
-      case 'yes':
-        return true;
-      case 'false':
-      case '0':
-      case 'no':
-        return false;
-      default:
-        return _default;
-    }
-  } catch {
-    return _default;
-  }
-}
-
 export function parseJson<Type>(val: string): Type | undefined {
   if (!val) return undefined;
   try {

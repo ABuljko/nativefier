@@ -82,7 +82,7 @@ Code is formatted with [Prettier](https://prettier.io/): install its
 - Logging is suppressed by default in tests, to avoid polluting Jest output.
   To get debug logs, `npm run test:withlog` or set the `LOGLEVEL` env. var.
 - To re-run tests on every change, run `npm run build:watch` and `npm run test:watch`
-  in two terminals, or both in one with `npm run watch`
+  in two terminals
 
 ## Maintainers corner
 
