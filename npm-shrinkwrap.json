@@ -15,7 +15,6 @@
         "fs-extra": "^11.4.0",
         "hasbin": "^1.2.3",
         "loglevel": "^1.9.2",
-        "ncp": "^2.0.0",
         "page-icon": "^0.4.0",
         "sanitize-filename": "^1.6.4",
         "source-map-support": "^0.5.21",
@@ -31,7 +30,6 @@
         "@types/fs-extra": "^11.0.4",
         "@types/hasbin": "^1.2.2",
         "@types/jest": "^30.0.0",
-        "@types/ncp": "^2.0.8",
         "@types/node": "^22.20.4",
         "@types/page-icon": "^0.3.6",
         "@types/tmp": "^0.2.6",
@@ -2315,16 +2313,6 @@
       "integrity": "sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==",
       "dev": true,
       "license": "MIT"
-    },
-    "node_modules/@types/ncp": {
-      "version": "2.0.8",
-      "resolved": "https://registry.npmjs.org/@types/ncp/-/ncp-2.0.8.tgz",
-      "integrity": "sha512-pLNWVLCVWBLVM4F2OPjjK6FWFtByFKD7LhHryF+MbVLws7ENj09mKxRFlhkGPOXfJuaBAG+2iADKJsZwnAbYDw==",
-      "dev": true,
-      "license": "MIT",
-      "dependencies": {
-        "@types/node": "*"
-      }
     },
     "node_modules/@types/node": {
       "version": "22.20.4",
@@ -6502,15 +6490,6 @@
       "integrity": "sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==",
       "dev": true,
       "license": "MIT"
-    },
-    "node_modules/ncp": {
-      "version": "2.0.0",
-      "resolved": "https://registry.npmjs.org/ncp/-/ncp-2.0.0.tgz",
-      "integrity": "sha512-zIdGUrPRFTUELUvr3Gmc7KZ2Sw/h1PiVM0Af/oHB6zgnV1ikqSfRk+TOufi79aHYCW3NiOXmr1BP5nWbzojLaA==",
-      "license": "MIT",
-      "bin": {
-        "ncp": "bin/ncp"
-      }
     },
     "node_modules/node-addon-api": {
       "version": "7.1.1",
