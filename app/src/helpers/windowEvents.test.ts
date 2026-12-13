@@ -16,7 +16,6 @@ const {
   onDidCreateWindow,
   onNewWindowHelper,
   onWillNavigate,
-  onWillPreventUnload,
   setupNativefierWindow,
 }: {
   onDidCreateWindow: (
@@ -40,7 +39,6 @@ const {
     event: unknown,
     urlToGo: string,
   ) => Promise<boolean>;
-  onWillPreventUnload: (event: unknown) => void;
   setupNativefierWindow: (
     options: WindowOptions,
     window: BrowserWindow,
@@ -415,55 +413,51 @@ describe('setupNativefierWindow navigation', () => {
   });
 });
 
-describe('onWillPreventUnload', () => {
-  const mockFromWebContents: jest.SpyInstance = jest
-    .spyOn(BrowserWindow, 'fromWebContents')
-    .mockImplementation(() => new BrowserWindow());
+describe('leaving a page that warns about unsaved changes', () => {
   const mockShowDialog: jest.SpyInstance = jest.spyOn(
     dialog,
     'showMessageBoxSync',
   );
-  const preventDefault: jest.SpyInstance = jest.fn();
+  const preventDefault = jest.fn();
+  let window: BrowserWindow;
+
+  // Like Electron, without event.sender
+  const leave = (): void => {
+    window.webContents.emit('will-prevent-unload', { preventDefault });
+  };
 
   beforeEach(() => {
-    mockFromWebContents.mockReset();
-    mockShowDialog.mockReset().mockReturnValue(undefined);
+    mockShowDialog.mockReset();
     preventDefault.mockReset();
+    window = new BrowserWindow();
+    setupNativefierWindow(
+      { targetUrl: 'https://medium.com/' } as WindowOptions,
+      window,
+    );
   });
 
   afterAll(() => {
-    mockFromWebContents.mockRestore();
     mockShowDialog.mockRestore();
   });
 
-  test('with no sender', () => {
-    const event = {};
-    onWillPreventUnload(event);
-
-    expect(mockFromWebContents).not.toHaveBeenCalled();
-    expect(mockShowDialog).not.toHaveBeenCalled();
-    expect(preventDefault).not.toHaveBeenCalled();
-  });
-
-  test('shows dialog and calls preventDefault on ok', () => {
+  test('asks in the window being left, and leaves on Proceed', () => {
     mockShowDialog.mockReturnValue(0);
 
-    const event = { preventDefault, sender: {} };
-    onWillPreventUnload(event);
+    leave();
 
-    expect(mockFromWebContents).toHaveBeenCalledWith(event.sender);
-    expect(mockShowDialog).toHaveBeenCalled();
-    expect(preventDefault).toHaveBeenCalledWith();
+    expect(mockShowDialog).toHaveBeenCalledWith(
+      window,
+      expect.objectContaining({ buttons: ['Proceed', 'Stay'] }),
+    );
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
-  test('shows dialog and does not call preventDefault on cancel', () => {
+  test('stays on Stay', () => {
     mockShowDialog.mockReturnValue(1);
 
-    const event = { preventDefault, sender: {} };
-    onWillPreventUnload(event);
+    leave();
 
-    expect(mockFromWebContents).toHaveBeenCalledWith(event.sender);
-    expect(mockShowDialog).toHaveBeenCalled();
+    expect(mockShowDialog).toHaveBeenCalledTimes(1);
     expect(preventDefault).not.toHaveBeenCalled();
   });
 });
