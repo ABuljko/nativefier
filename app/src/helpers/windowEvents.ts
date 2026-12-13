@@ -146,32 +146,19 @@ export async function onWillNavigate(
   return false;
 }
 
-export function onWillPreventUnload(
-  event: Event & { sender?: WebContents },
-): void {
+export function onWillPreventUnload(event: Event, window: BrowserWindow): void {
   log.debug('onWillPreventUnload', event);
 
-  const webContents = event.sender;
-  if (!webContents) {
-    return;
-  }
-
-  const browserWindow =
-    BrowserWindow.fromWebContents(webContents) ??
-    BrowserWindow.getFocusedWindow();
-  if (browserWindow) {
-    const choice = dialog.showMessageBoxSync(browserWindow, {
-      type: 'question',
-      buttons: ['Proceed', 'Stay'],
-      message:
-        'You may have unsaved changes, are you sure you want to proceed?',
-      title: 'Changes you made may not be saved.',
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (choice === 0) {
-      event.preventDefault();
-    }
+  const choice = dialog.showMessageBoxSync(window, {
+    type: 'question',
+    buttons: ['Proceed', 'Stay'],
+    message: 'You may have unsaved changes, are you sure you want to proceed?',
+    title: 'Changes you made may not be saved.',
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (choice === 0) {
+    event.preventDefault();
   }
 }
 
@@ -213,7 +200,10 @@ export function setupNativefierWindow(
         log.error('window.webContents.on.will-navigate ERROR', err);
       });
   });
-  window.webContents.on('will-prevent-unload', onWillPreventUnload);
+  // Electron doesn't set event.sender on this event, so pass the window along
+  window.webContents.on('will-prevent-unload', (event) => {
+    onWillPreventUnload(event, window);
+  });
 
   sendParamsOnDidFinishLoad(options, window);
 }

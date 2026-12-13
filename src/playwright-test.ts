@@ -20,13 +20,15 @@ const log = console;
 
 const FIXTURE_TITLE = 'Nativefier Test Page';
 const FIXTURE_SECOND_PATH = '/second';
+const FIXTURE_UNSAVED_PATH = '/unsaved';
 const FIXTURE_EXTERNAL_URL = 'https://example.com/';
 
-function fixturePage(isSecondPage: boolean): string {
+function fixturePage(isSecondPage: boolean, warnOnLeave = false): string {
   return `<!DOCTYPE html>
 <html lang="en">
   <head><title>${FIXTURE_TITLE}</title></head>
   <body>
+    ${warnOnLeave ? `<script>window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = 'unsaved'; return 'unsaved'; };</script>` : ''}
     <header>${isSecondPage ? 'Second' : 'First'} page</header>
     <a id="internal-link" href="${FIXTURE_SECOND_PATH}">Internal</a>
     <a id="external-link" href="${FIXTURE_EXTERNAL_URL}">External</a>
@@ -153,7 +155,12 @@ describe('Application launch', () => {
   beforeAll(async () => {
     fixtureServer = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end(fixturePage(req.url === FIXTURE_SECOND_PATH));
+      res.end(
+        fixturePage(
+          req.url === FIXTURE_SECOND_PATH,
+          req.url === FIXTURE_UNSAVED_PATH,
+        ),
+      );
     });
     await new Promise<void>((resolve) => {
       fixtureServer.listen(0, '127.0.0.1', () => resolve());
@@ -314,6 +321,84 @@ describe('Application launch', () => {
       await sleep(100);
     }
     expect(await countWindows()).toBe(1);
+  });
+
+  describe('closing a page that warns about unsaved changes', () => {
+    // The prompt is a native dialog, so it is stubbed in the main process
+    const stubLeavePrompt = (choice: number): Promise<void> =>
+      app.evaluate(({ dialog }, answer) => {
+        const counter = globalThis as unknown as { leavePrompts: number };
+        counter.leavePrompts = 0;
+        dialog.showMessageBoxSync = (): number => {
+          counter.leavePrompts += 1;
+          return answer;
+        };
+      }, choice);
+    const countLeavePrompts = (): Promise<number> =>
+      app.evaluate(
+        () => (globalThis as unknown as { leavePrompts: number }).leavePrompts,
+      );
+
+    const openUnsavedPage = async (): Promise<Page> => {
+      const mainWindow = (await spawnApp({
+        ...DEFAULT_CONFIG,
+        targetUrl: new URL(FIXTURE_UNSAVED_PATH, DEFAULT_CONFIG.targetUrl).href,
+      })) as Page;
+      await mainWindow.waitForLoadState('domcontentloaded');
+      // Electron asks through will-prevent-unload instead of a page dialog;
+      // a listener keeps Playwright from answering a dialog that never shows
+      mainWindow.on('dialog', () => undefined);
+      // Chromium only warns once the user has interacted with the page
+      await mainWindow.click('header');
+      return mainWindow;
+    };
+    const closeMainWindow = (): Promise<void> =>
+      app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0].close();
+      });
+    const allowLeaving = (page: Page): Promise<void> =>
+      page.evaluate(() => {
+        window.onbeforeunload = null;
+      });
+
+    test('closes the window on Proceed', async () => {
+      const mainWindow = await openUnsavedPage();
+      await stubLeavePrompt(0);
+      try {
+        await closeMainWindow();
+        let waited = 0;
+        while (!appClosed && waited < 5000) {
+          waited += 100;
+          await sleep(100);
+        }
+        expect(appClosed).toBe(true);
+      } finally {
+        if (!appClosed) {
+          await allowLeaving(mainWindow);
+        }
+      }
+    });
+
+    test('keeps the window open on Stay', async () => {
+      const mainWindow = await openUnsavedPage();
+      await stubLeavePrompt(1);
+      try {
+        await closeMainWindow();
+        let waited = 0;
+        while ((await countLeavePrompts()) === 0 && waited < 5000) {
+          waited += 100;
+          await sleep(100);
+        }
+        expect(await countLeavePrompts()).toBe(1);
+        expect(
+          await app.evaluate(
+            ({ BrowserWindow }) => BrowserWindow.getAllWindows().length,
+          ),
+        ).toBe(1);
+      } finally {
+        await allowLeaving(mainWindow);
+      }
+    });
   });
 
   // Currently disabled. Playwright doesn't seem to support app keypress events for menu shortcuts.
