@@ -12,7 +12,6 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { ipcRenderer } from 'electron';
-import { OutputOptions } from '../../shared/src/options/model';
 
 // Do *NOT* add 3rd-party imports here in preload (except for webpack `externals` like electron).
 // They will work during development, but break in the prod build :-/ .
@@ -27,7 +26,7 @@ import { OutputOptions } from '../../shared/src/options/model';
 
 const log = console; // since we can't have `loglevel` here in preload
 
-export const INJECT_DIR = path.join(__dirname, '..', 'inject');
+const INJECT_DIR = path.join(__dirname, '..', 'inject');
 
 /**
  * Patches window.Notification to:
@@ -325,12 +324,6 @@ function notifyNotificationClick(): void {
 // @ts-expect-error TypeScript thinks these are incompatible but they aren't
 setNotificationCallback(notifyNotificationCreate, notifyNotificationClick);
 setDisplayMediaPromise();
-
-ipcRenderer.on('params', (event, message: string) => {
-  log.debug('ipcRenderer.params', { event, message });
-  const appArgs: unknown = JSON.parse(message) as OutputOptions;
-  log.info('nativefier.json', appArgs);
-});
 
 // Copy-pastaed as unable to get imports to work in preload.
 // If modifying, update also app/src/helpers/helpers.ts

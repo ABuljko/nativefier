@@ -208,25 +208,10 @@ app.on('before-quit', () => {
   }
 });
 
-app.on('will-quit', (event) => {
-  log.debug('app.will-quit', event);
-});
-
-app.on('quit', (event, exitCode) => {
-  log.debug('app.quit', { event, exitCode });
-});
-
-app.on('will-finish-launching', () => {
-  log.debug('app.will-finish-launching');
-});
-
 app.on('open-url', (event, url) => {
   log.debug('app.open-url', { event, url });
 
   event.preventDefault();
-  if (mainWindow) {
-    mainWindow.webContents.send('open-url', url);
-  }
 });
 
 if (appArgs.widevine) {
@@ -405,32 +390,3 @@ async function onReady(): Promise<void> {
     await mainWindow.loadURL(appArgs.targetUrl);
   }
 }
-
-app.on(
-  'accessibility-support-changed',
-  (event: Event, accessibilitySupportEnabled: boolean) => {
-    log.debug('app.accessibility-support-changed', {
-      event,
-      accessibilitySupportEnabled,
-    });
-  },
-);
-
-app.on(
-  'activity-was-continued',
-  (event: Event, type: string, userInfo: unknown) => {
-    log.debug('app.activity-was-continued', { event, type, userInfo });
-  },
-);
-
-app.on('browser-window-blur', () => {
-  log.debug('app.browser-window-blur');
-});
-
-app.on('browser-window-created', () => {
-  log.debug('app.browser-window-created');
-});
-
-app.on('browser-window-focus', () => {
-  log.debug('app.browser-window-focus');
-});
