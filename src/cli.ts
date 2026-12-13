@@ -402,18 +402,13 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       description: 'disable hardware acceleration',
       type: 'boolean',
     })
-    .option('enable-es3-apis', {
-      default: false,
-      description: 'force activation of WebGL 2.0',
-      type: 'boolean',
-    })
     .option('ignore-gpu-blacklist', {
       default: false,
       description: 'force WebGL apps to work on unsupported GPUs',
       type: 'boolean',
     })
     .group(
-      ['disable-gpu', 'enable-es3-apis', 'ignore-gpu-blacklist'],
+      ['disable-gpu', 'ignore-gpu-blacklist'],
       decorateYargOptionGroup('Graphics Options'),
     )
     // (In)Security Options
@@ -506,10 +501,6 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       decorateYargOptionGroup('Platform-Specific Options'),
     )
     // Debug Options
-    .option('crash-reporter', {
-      description: 'remote server URL to send crash reports',
-      type: 'string',
-    })
     .option('verbose', {
       default: false,
       description: 'enable verbose/debug/troubleshooting logs',
@@ -520,10 +511,7 @@ export function initArgs(argv: string[]): yargs.Argv<RawOptions> {
       description: 'suppress all logging',
       type: 'boolean',
     })
-    .group(
-      ['crash-reporter', 'verbose', 'quiet'],
-      decorateYargOptionGroup('Debug Options'),
-    )
+    .group(['verbose', 'quiet'], decorateYargOptionGroup('Debug Options'))
     .version()
     .help()
     .group(['version', 'help'], 'Other Options')

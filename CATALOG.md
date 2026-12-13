@@ -88,8 +88,7 @@ Note: most videos will work, but to play some DRMed videos you must pass `--wide
 
 ```sh
 nativefier 'https://play.hbomax.com/' \
-  --widevine \
-  --enable-es3-apis &&
+  --widevine &&
 python -m castlabs_evs.vmp sign-pkg 'name_of_the_generated_hbo_app'
 ```
 

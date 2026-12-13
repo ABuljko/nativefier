@@ -76,14 +76,12 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
       browserwindowOptions: rawOptions.browserwindowOptions,
       clearCache: rawOptions.clearCache ?? false,
       counter: rawOptions.counter ?? false,
-      crashReporter: rawOptions.crashReporter,
       disableContextMenu: rawOptions.disableContextMenu ?? false,
       disableDevTools: rawOptions.disableDevTools ?? false,
       disableGpu: rawOptions.disableGpu ?? false,
       diskCacheSize: rawOptions.diskCacheSize,
       disableOldBuildWarning:
         rawOptions.disableOldBuildWarningYesiknowitisinsecure ?? false,
-      enableEs3Apis: rawOptions.enableEs3Apis ?? false,
       fastQuit: rawOptions.fastQuit ?? false,
       fileDownloadOptions: rawOptions.fileDownloadOptions,
       fullScreen: rawOptions.fullScreen ?? false,
@@ -144,7 +142,6 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
     log.setLevel('info');
   }
 
-  let requestedElectronBefore16 = false;
   if (options.packager.electronVersion) {
     const requestedVersion: string = options.packager.electronVersion;
     if (!SEMVER_VERSION_NUMBER_REGEX.exec(requestedVersion)) {
@@ -160,17 +157,12 @@ export async function getOptions(rawOptions: RawOptions): Promise<AppOptions> {
         `\nSimply abort & re-run without passing the version flag to default to ${DEFAULT_ELECTRON_VERSION}`,
       );
     }
-    if (requestedMajorVersion < 16) {
-      requestedElectronBefore16 = true;
-    }
   }
 
   if (options.nativefier.widevine) {
-    const widevineSuffix = requestedElectronBefore16 ? '-wvvmp' : '+wvcus';
-    log.debug(`Using widevine release suffix "${widevineSuffix}"`);
     const widevineElectronVersion = `${
       options.packager.electronVersion as string
-    }${widevineSuffix}`;
+    }+wvcus`;
 
     try {
       await axios.get(

@@ -720,14 +720,6 @@ Set basic http(s) auth via the command line to have the app automatically log yo
 
 Disable hardware acceleration for the packaged application.
 
-#### [enable-es3-apis]
-
-```
---enable-es3-apis
-```
-
-Passes the enable-es3-apis flag to the Chrome engine, to force the activation of WebGl 2.0.
-
 #### [ignore-gpu-blacklist]
 
 ```
@@ -872,20 +864,6 @@ nativefier <your-geolocation-enabled-website> --win32metadata '{"ProductName": "
 ```
 
 ### Debug Options
-
-#### [crash-reporter]
-
-```
---crash-reporter <value>
-```
-
-Enables crash reporting and set the URL to submit crash reports to
-
-Example:
-
-```bash
-nativefier http://google.com --crash-reporter https://electron-crash-reporter.appspot.com/PROJECT_ID/create/
-```
 
 #### [verbose]
 

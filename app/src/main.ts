@@ -149,10 +149,6 @@ if (appArgs.ignoreGpuBlacklist) {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
 }
 
-if (appArgs.enableEs3Apis) {
-  app.commandLine.appendSwitch('enable-es3-apis');
-}
-
 if (appArgs.diskCacheSize) {
   app.commandLine.appendSwitch(
     'disk-cache-size',
